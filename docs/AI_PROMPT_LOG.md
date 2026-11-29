@@ -52,3 +52,33 @@ The participant supplied the scope, visually reviewed the desktop design, and co
 The server now marks valid Gemini selections with a source field. The browser checks exercised Gemini success with and without recent data, explicit fallback, missing origin, and provider failure. A single live Delhi browser request returned HTTP 200 with source gemini, basis recent-station, and action IDs indoorPlay, playSpace, and maintain for a children/public-transport profile. OpenAQ and Open-Meteo supplied recent PM2.5 and PM10. Runtime prompt instructions were unchanged in this review.
 
 Verification: 28 Vitest tests, ESLint, strict TypeScript, production build, and npm audit passed. Chromium at 360 px, 390 px, and 430 px showed no horizontal page overflow and no violations in axe's WCAG 2.0 and 2.1 A/AA rules for the tested dashboard state. Keyboard tab navigation, household selection, city changes, and disabled generation while readings load were exercised. The configured keys were absent from changed files and built browser assets.
+
+## 28–29 November 2026 · Release-candidate development and review
+
+### Roles and rationale
+
+- Participant: selected the problem and stack, specified desired behavior, inspected local screenshots, reported search and UX defects, approved changes, requested nationwide coverage, chose test household profiles and performed live plan generation. The participant controls publication and submission.
+- ChatGPT: translated requirements and observed defects into scoped implementation/review prompts, interpreted reports, coordinated task order and prepared documentation. It did not directly access the local Windows source tree.
+- Google Antigravity: implemented frontend and targeted backend changes, wrote regression tests and ran local builds and browser checks, reporting results.
+- OpenAI Codex: implemented approved release improvements, conducted independent audits, reproduced edge cases with the installed SDK and browser fixtures, and integrated and verified the final documentation.
+- Google Gemini runtime API: selects validated action IDs using server-fetched outdoor pollution evidence and categorical household context. It is distinct from the AI coding assistants.
+
+### Development prompt evolution
+
+| Iteration | Representative instruction (summarized) | Outcome |
+| --- | --- | --- |
+| Search and presentation | Debounce autocomplete; preserve explicit selection; distinguish states and cities; keep existing backend contracts. | Search/cancellation fixes, single clear button, state guidance and scoped UI changes. |
+| Evidence transparency | Explain timestamps, delays and exclusions without claiming guaranteed provider reporting intervals. | Dynamic freshness notice, exact time and source labels. |
+| Household and plan UI | Modernize only the target section; keep internal values and request payloads; test keyboard and reduced motion. | Consistent member/commute/priority cards, preview/loading/error/generated states. |
+| Pan-India audit | Sample approximately 100 representative cities across 36 state/UT regions; limit live AQ calls; do not use live Gemini. | 101-city matrix, 20 live AQ checks, provider alias and region defects identified and repaired. |
+| Independent audit | Verify input bounds, secret handling, output validation, performance and accessibility; reproduce defects without altering source. | Error mapping, live freshness, search and keyboard fixes; performance instrumentation. |
+| Focused SDK regressions | Reproduce real SDK rate limits and timeouts using stub transport; preserve request isolation; test stalls both before headers and during body consumption. | Strict retry hint validation and deadline lifecycle fixes; tests increased to 72. |
+| Controlled live testing | Use the same city with two distinct household profiles and record observed timings, rather than changing architecture speculatively. | Different three-category plans for both Delhi profiles; three successful warm-cache timing entries. |
+
+Runtime prompt design remains constrained to eligible catalogue IDs, source-labeled evidence, profile constraints and validated structured output. Latest implementation work focused on reliability and evidence presentation, not unrestricted generation or changes to the environmental data itself. See `src/lib/server/recommendations.ts` for the actual runtime instructions.
+
+### Verification and human approval
+
+The participant shared live local screenshots of two Delhi plans: Children + Older adults / No regular commute / Indoor air, and Working adults + Students / Walking or cycling / Lower-emission travel. The three action categories differed. Antigravity retrieved three HTTP 200 timing records from the existing local logs without additional Gemini calls. Codex's successive independent reports exposed timeout and provenance edge cases not covered by earlier tests; final body-stall regression passed in the subsequent Antigravity report. Independent release results are recorded in the [QA report](PRODUCTION_QA_REPORT.md).
+
+The development record credits [Unslop](https://github.com/heydamir/unslop) and [Anthropic's frontend-design skill](https://github.com/anthropics/claude-plugins-official/blob/main/plugins/frontend-design/skills/frontend-design/SKILL.md) as design guidance. The [third-party notices](../THIRD_PARTY_NOTICES.md) record the licenses for the bundled shadcn/ui code and IBM Plex fonts.

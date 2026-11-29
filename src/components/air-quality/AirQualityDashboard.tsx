@@ -22,16 +22,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TiltCard } from "@/components/ui/tilt-card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
+  classifyReadingFreshness,
   formatConcentration,
   formatIstTimestamp,
+  FRESHNESS_CATEGORIES,
   FRESHNESS_META,
   getDataSourceMessage,
   POLLUTANT_EXPLANATIONS,
   summarizeDataFreshness,
+  type DataFreshnessSummary,
   type LocationOrigin,
 } from "@/lib/air-quality-utils";
 import {
-  eligibleForGrounding,
   pollutantNames,
   pollutants,
   type AirQuality,
@@ -45,6 +47,7 @@ interface AirQualityDashboardProps {
   city: City | null;
   locationOrigin: LocationOrigin;
   air: AirQuality | null;
+  airCheckedAt?: number;
   airError: string;
   loadingAir: boolean;
   generatingPlan: boolean;
@@ -55,6 +58,7 @@ export function AirQualityDashboard({
   city,
   locationOrigin,
   air,
+  airCheckedAt,
   airError,
   loadingAir,
   generatingPlan,
@@ -92,7 +96,7 @@ export function AirQualityDashboard({
         : "Selected city";
 
   const locationSubtitle = [city.locality, city.region, "India"].filter(Boolean).join(", ");
-  const freshnessSummary = air ? summarizeDataFreshness(air) : null;
+  const freshnessSummary = air ? summarizeDataFreshness(air, airCheckedAt) : null;
 
   return (
     <GlassCard>
@@ -166,34 +170,12 @@ export function AirQualityDashboard({
         {loadingAir && !air && <TelemetryLoadingSkeleton cityName={city.name} />}
 
         {/* Single consolidated freshness notice shown above both data sections only when needed */}
-        {freshnessSummary?.shouldShow && (
-          <Alert
-            variant={freshnessSummary.tone === "destructive" ? "destructive" : "default"}
-            className={cn(
-              freshnessSummary.tone === "destructive"
-                ? "border-danger-border bg-danger-surface text-destructive"
-                : "border-warning-border bg-warning-surface text-warning"
-            )}
-          >
-            <AlertTriangle className="size-4" aria-hidden="true" />
-            <AlertTitle className="text-sm font-semibold">Data freshness</AlertTitle>
-            <AlertDescription className="space-y-1 text-xs leading-relaxed text-current">
-              {freshnessSummary.messages.map((msg) => (
-                <p key={msg}>{msg}</p>
-              ))}
-              {freshnessSummary.excludedItems.length > 0 && (
-                <p className="font-medium">
-                  Excluded from recommendations: {freshnessSummary.excludedItems.join(", ")}.
-                </p>
-              )}
-            </AlertDescription>
-          </Alert>
-        )}
+        {freshnessSummary?.shouldShow && <DataFreshnessNotice summary={freshnessSummary} />}
 
         {air && (
           <div className="space-y-4">
-            <StreamSection kind="measured" data={air.measured} />
-            <StreamSection kind="modeled" data={air.modeled} />
+            <StreamSection kind="measured" data={air.measured} now={airCheckedAt} />
+            <StreamSection kind="modeled" data={air.modeled} now={airCheckedAt} />
           </div>
         )}
 
@@ -240,6 +222,155 @@ export function AirQualityDashboard({
   );
 }
 
+function DataFreshnessNotice({ summary }: { summary: DataFreshnessSummary }) {
+  const [guideOpen, setGuideOpen] = useState(false);
+  const isDestructive = summary.tone === "destructive";
+
+  return (
+    <section
+      role="region"
+      aria-label="Data freshness"
+      className={cn(
+        "rounded-xl border px-4 py-3.5 text-sm shadow-xs backdrop-blur-md",
+        "shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(241,243,245,0.08)]",
+        isDestructive
+          ? "border-danger-border/90 bg-danger-surface/85"
+          : "border-warning-border/90 bg-warning-surface/85"
+      )}
+    >
+      <Collapsible open={guideOpen} onOpenChange={setGuideOpen}>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            <AlertTriangle
+              className={cn(
+                "mt-0.5 size-4 shrink-0",
+                isDestructive ? "text-destructive" : "text-warning"
+              )}
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <div
+                className={cn(
+                  "text-xs font-semibold uppercase tracking-wide",
+                  isDestructive ? "text-destructive" : "text-warning"
+                )}
+              >
+                Data freshness
+              </div>
+              <h3 className="text-sm font-semibold leading-snug text-foreground">
+                {summary.headline}
+              </h3>
+            </div>
+          </div>
+
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              aria-label="Explain data freshness categories"
+              aria-expanded={guideOpen}
+              className={cn(
+                "inline-flex min-h-8 shrink-0 self-start items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                isDestructive
+                  ? "border-danger-border/80 bg-card/70 text-destructive hover:bg-card"
+                  : "border-warning-border/80 bg-card/70 text-warning hover:bg-card"
+              )}
+            >
+              <Info className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>Freshness guide</span>
+              <ChevronDown
+                className={cn("size-3.5 shrink-0 transition-transform", guideOpen && "rotate-180")}
+                aria-hidden="true"
+              />
+            </button>
+          </CollapsibleTrigger>
+        </div>
+
+        <CollapsibleContent className="mt-3 rounded-lg border border-border/75 bg-card/75 px-3 py-2.5 text-xs text-muted-foreground backdrop-blur-sm">
+          <p className="mb-2 font-medium text-foreground">How freshness categories are classified</p>
+          <dl className="space-y-1.5">
+            {FRESHNESS_CATEGORIES.map((category) => (
+              <div
+                key={category.label}
+                className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-2"
+              >
+                <dt className="shrink-0 font-semibold text-foreground">
+                  {category.label} ({category.threshold}):
+                </dt>
+                <dd>{category.role}</dd>
+              </div>
+            ))}
+          </dl>
+        </CollapsibleContent>
+      </Collapsible>
+
+      <div className="mt-2.5 space-y-2.5 text-xs leading-relaxed text-foreground">
+        {summary.details.length > 0 && (
+          <ul className="space-y-2 rounded-lg border border-border/70 bg-card/65 p-3 backdrop-blur-sm">
+            {summary.details.map((detail) => {
+              const badgeMeta = FRESHNESS_META[detail.freshness];
+              const sourceDescription =
+                detail.sourceKind === "station"
+                  ? detail.stationName
+                    ? detail.providerName
+                      ? `OpenAQ · ${detail.stationName} (${detail.providerName})`
+                      : `OpenAQ · ${detail.stationName}`
+                    : "OpenAQ monitoring station"
+                  : "Open-Meteo / CAMS regional model";
+
+              return (
+                <li
+                  key={`${detail.sourceKind}-${detail.pollutant}`}
+                  className="flex flex-col gap-1 border-b border-border/55 pb-2 last:border-b-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-foreground">
+                        {detail.pollutantLabel}
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "rounded-md px-1.5 py-0 text-[11px] font-medium",
+                          detail.freshness === "future"
+                            ? "border-danger-border bg-danger-surface text-destructive"
+                            : "border-warning-border bg-warning-surface text-warning"
+                        )}
+                      >
+                        {badgeMeta.label}
+                      </Badge>
+                      <span className="text-muted-foreground">·</span>
+                      <span className="font-medium text-foreground">{sourceDescription}</span>
+                    </div>
+                    <div className="text-muted-foreground">
+                      {detail.sourceKind === "station" ? "Recorded" : "Model valid"}{" "}
+                      <span className="font-medium text-foreground">{detail.ageDescription}</span> (
+                      <time dateTime={detail.recordedAtIst}>{detail.recordedAtIst}</time>)
+                    </div>
+                  </div>
+                  <span
+                    className={cn(
+                      "shrink-0 text-[11px] font-medium",
+                      isDestructive ? "text-destructive" : "text-warning"
+                    )}
+                  >
+                    Excluded from plan
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        <p>{summary.reason}</p>
+        <p className="font-medium text-foreground">{summary.recommendationImpact}</p>
+        {summary.camsStatusMessage && (
+          <p className="text-muted-foreground">{summary.camsStatusMessage}</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function TelemetryLoadingSkeleton({ cityName }: { cityName: string }) {
   return (
     <div className="space-y-4" role="status" aria-label={`Loading air quality for ${cityName}`}>
@@ -263,7 +394,15 @@ function TelemetryLoadingSkeleton({ cityName }: { cityName: string }) {
   );
 }
 
-function StreamSection({ kind, data }: { kind: "measured" | "modeled"; data: DataSource }) {
+function StreamSection({
+  kind,
+  data,
+  now,
+}: {
+  kind: "measured" | "modeled";
+  data: DataSource;
+  now?: number;
+}) {
   const isMeasured = kind === "measured";
   const Icon = isMeasured ? Radio : Layers3;
   const notice = getDataSourceMessage(kind, data.status);
@@ -324,6 +463,7 @@ function StreamSection({ kind, data }: { kind: "measured" | "modeled"; data: Dat
                 pollutant={pollutant}
                 reading={reading}
                 isMeasured={isMeasured}
+                now={now}
               />
             );
           })}
@@ -357,14 +497,21 @@ function PollutantCell({
   pollutant,
   reading,
   isMeasured,
+  now,
 }: {
   pollutant: (typeof pollutants)[number];
   reading: Reading | undefined;
   isMeasured: boolean;
+  now?: number;
 }) {
   const info = POLLUTANT_EXPLANATIONS[pollutant];
-  const freshnessInfo = reading ? FRESHNESS_META[reading.freshness] : null;
-  const isExcluded = reading && !eligibleForGrounding(reading);
+  const effectiveFreshness = reading
+    ? now !== undefined
+      ? classifyReadingFreshness(reading.timestamp, now, reading.freshness)
+      : reading.freshness
+    : null;
+  const freshnessInfo = effectiveFreshness ? FRESHNESS_META[effectiveFreshness] : null;
+  const isExcluded = effectiveFreshness !== null && effectiveFreshness !== "recent";
 
   return (
     <TiltCard

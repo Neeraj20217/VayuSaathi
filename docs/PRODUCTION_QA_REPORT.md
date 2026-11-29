@@ -1,6 +1,72 @@
 # VayuSaathi — Production QA & Verification Report
 
-## Current release status
+## 29 November 2026 · Release-candidate QA (local, not yet deployed)
+
+The public production alias was independently verified Ready at `f577f255f86d2bde13cc67abf2b2394526579aea` on November 29. The November 22 production records below remain historical. This section describes the latest local release worktree based on `f577f255f86d2bde13cc67abf2b2394526579aea`. The new changes remain uncommitted as of this report. Do not treat the base SHA as the final release SHA.
+
+| Check | Reported result and scope |
+| --- | --- |
+| Automated tests | 72/72 across seven test files (atmosphere 9, air quality 18, geocoding 9, recommendations 18, frontend utilities 7, recommendation route 6, SDK 5) |
+| Static checks and build | ESLint, strict TypeScript and production build passed |
+| Browser tests | Dashboard regression and targeted mocked/virtual-clock tests passed in local reports |
+| Geography | 101 representative city searches covering 28 states and 8 UTs; initial naming/ranking failures prompted fixes |
+| Targeted re-tests | 20/20 alias probes; 13/13 qualified/conflict queries; 4/4 state-guidance probes; Manali namesakes retained; island artwork corrected |
+| Live air quality | 20/20 representative local API responses HTTP 200, valid units and coordinates; no observed 429 during throttled sampling |
+| Live Gemini | Two distinct Delhi profiles manually verified via screenshots; three recorded successful requests in local timing logs |
+| Independent review | Codex found no Critical/High defects in the scoped technical audit; later targeted audits found further deadline edge cases, resolved in subsequent Antigravity reports |
+| Firewall | User screenshots show enabled fixed-window rate limit: three matching POSTs per IP per 60 seconds, HTTP 429 on excess |
+
+The original 101-city audit reported 96 exact first-rank results and 97 top-ten matches, but the detailed category totals were not reconciled; the full matrix was not rerun after targeted fixes. Do not interpret representative coverage as exhaustive coverage or a nationwide 100% pass rate.
+
+### Provider coverage sample (20 cities)
+
+- OpenAQ: 5 cities with at least one recent reading; 12 with delayed/stale readings only; 3 without usable station data.
+- CAMS: 20 available estimates, 19 recent and 1 delayed.
+- Missing station coverage and stale upstream observations were presented explicitly; CAMS is not presented as a measured local station.
+
+### Live personalization comparison
+
+| Input/output | Profile A | Profile B |
+| --- | --- | --- |
+| Location | Delhi | Delhi |
+| Members | Children, Older adults | Working adults, Students |
+| Commute | No regular commute | Walking or cycling |
+| Priority | Indoor air | Lower-emission travel |
+| Routine | Swap optional outdoor play for an indoor activity | Take your optional outdoor work break indoors |
+| Indoor air | Choose a play space away from cooking fumes and smoke | Skip optional indoor smoke sources |
+| Travel | Combine errands into one trip when practical | Postpone an optional errand or handle it remotely |
+| Displayed basis | Recent OpenAQ station readings | Recent OpenAQ station readings |
+
+Both results displayed Gemini provenance and qualitative reasons/benefits. The first plan was more directly child-focused than older-adult-focused; the examples do not prove every possible household combination.
+
+### Observed local performance
+
+Source: participant-shared Antigravity read-only extraction of the active local server's three `[recommendations:timing]` entries for Delhi (city ID 1273294).
+
+| Request | Status | City (ms) | AQ (ms) | Gemini (ms) | Total (ms) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Earlier | 200 | 0.9 | 21.1 | 1528.3 | 1556.9 |
+| Previous | 200 | 0.8 | 20.1 | 6827.5 | 6848.8 |
+| Latest | 200 | 0.6 | 15.6 | 1178.4 | 1195.3 |
+
+Mean total approximately 3.20 seconds; observed range 1.20–6.85 seconds. These are three reported warm-cache server durations, not end-to-end browser or production latency measurements. Cold-cache latency remains unmeasured.
+
+### Remaining risks and release gates
+
+- SDK 429/504 edge cases were verified with stubbed transport, including response-body stalls; live error exhaustion was intentionally not attempted. See the independent verification entry below for the final local check.
+- Scoped secret/pattern/advisory scans and validation checks are evidence, not a guarantee of security. The per-IP rule is visually verified, not a new enforcement test; no aggregate quota ceiling is in place.
+- Full assistive-technology and all-palette contrast testing are not established. Device GPS behavior was not live hardware-tested in the nationwide audit.
+- Before submission, verify final tracked source and documentation, exact commit, public repository size <10 MB, sole remote branch, Vercel production deployment/commit, and production smoke checks. Record the verified results and final links only afterward.
+
+### Independent local release verification · 29 November 2026
+
+Codex validated a temporary copy of the complete release worktree at base `f577f25`, including the untracked source and tests. Node.js 24.19.0 ran all 72 tests across seven files. ESLint, strict TypeScript, the Next.js production build, and the Chromium dashboard regression passed.
+
+A separate check with the installed Gemini SDK and stubbed HTTP transport reproduced a response-body stall. The configured 20-second deadline returned sanitized HTTP 504. No additional live Gemini requests were made. The 101-city coverage, live Delhi plans, warm-cache timings, and firewall setting above remain participant-reported evidence.
+
+The release scan found no matching credential patterns or configured local secret values in candidate files or published `main` history. No private environment files, generated build output, or unnecessary dependencies were identified in the candidate. Existing shadcn/ui and IBM Plex notices remain in place. GitHub reported 355 KB and one public branch, `main`. The candidate contains about 0.97 MB of source and assets before Git compression. The final deployed commit and post-publication checks remain open.
+
+## Historical production status · 22 November 2026
 
 | Item | Verified status |
 | --- | --- |

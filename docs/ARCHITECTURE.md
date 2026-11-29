@@ -1,74 +1,79 @@
 # Architecture
 
-## Application boundary
+## Boundaries and routes
 
-Next.js App Router serves the dashboard and three Route Handlers. TypeScript runs in strict mode and Tailwind CSS provides styling. The application is deployed on Vercel using Node.js 24 and the Next.js preset from GitHub `main`.
+Next.js App Router runs the dashboard and server-only provider integrations. The published stack uses Next.js 16, React 19, strict TypeScript, Tailwind CSS 4, Radix/shadcn UI primitives, Lucide, Zod and the Google Gen AI SDK. Vercel hosts the Node.js 24 application from GitHub `main`.
 
-| Route | Input | Behavior |
+| Route | Input | Responsibility |
 | --- | --- | --- |
-| GET /api/cities | q, a trimmed 2–80-character search term | Searches Open-Meteo geocoding using the IN filter. Ranks exact names first, then population, and returns up to ten distinct settlements with state or territory and locality when needed. |
-| GET /api/air-quality | cityId, a positive numeric geocoding ID | Resolves the city server-side and returns independent station and modeled sections. |
-| POST /api/recommendations | City ID and enumerated household choices | Validates a bounded JSON body, resolves the city, fetches provider context, invokes Gemini and validates its response. Returns the reading snapshot used for the plan and an additive source field. Gemini errors return an error response, with no substitute plan. |
+| `GET /api/cities` | Trimmed search term, 2–80 characters | India-filtered settlement lookup, aliases and region normalization, state disambiguation, up to ten distinct results |
+| `GET /api/air-quality` | Positive provider city ID | Resolve authoritative coordinates, retrieve separate station and model streams |
+| `POST /api/recommendations` | City ID and enumerated household profile | Validate bounded JSON body, retrieve authoritative outdoor evidence, choose eligible actions, invoke Gemini, validate and return plan plus evidence snapshot |
 
-All provider requests use fixed hosts. Coordinates and city identity come from the server-side resolver. Provider GET requests have a seven-second timeout and request five-minute Next.js revalidation. Plan responses use Cache-Control no-store. The app collects profile categories only and keeps them in React state. Server mappings prevent keys from entering the client bundle.
+Provider keys are server-only. The recommendation request body is bounded at 2 KiB, rejects extra client-supplied pollution readings and validates household fields. Plan responses are not cached as public reusable responses. No AI call is required to search or refresh pollution data.
 
-## Outdoor data contract
+## City lookup and client lifecycle
 
-OpenAQ v3 searches for stationary Indian stations within 25 km of the resolved city center. The first batch checks up to three candidates per pollutant from the first 100 locations, ordered by station-level freshness and distance. A second batch looks for pollutants still lacking recent observations, within six distinct station requests total. Recent readings favor proximity. Within the delayed and stale bands, newer observations take precedence. The latest endpoint is joined to station sensors by ID to verify pollutant and units. A PM2.5 and PM10 reading may come from different stations and each displays its own provenance.
+Autocomplete begins after three trimmed characters with a 300 ms debounce. The existing API accepts two-character queries. A normalized in-memory city search cache has a five-minute lifetime and a 50-entry bound. Same-query explicit submission reuses completed or in-flight autocomplete results. Query changes abort pending lookups, and response identity guards prevent older results overwriting newer selections. Autocomplete does not automatically choose a lone result; explicit submission can select an unambiguous city. State guidance does not automatically select a namesake.
 
-Open-Meteo returns an outdoor estimate for the supplied coordinates. For India, the CAMS global atmospheric composition model has a grid resolution of about 45 km. Its time is model validity time and the application labels it as such by placing it under modeled estimates. Observation and model time are presented in IST. Negative, malformed, wrong-unit or future-dated values are skipped. Zero remains valid. Up to 3 hours old is recent, up to 24 hours is delayed and older readings are stale. Provider outages are distinct from missing coverage.
+The server excludes non-settlement results, ranks exact names before prefix matches and population, resolves known aliases before ranking and validates recognized region qualifiers. Genuine same-name cities retain their region labels. Region/city mappings use provider IDs and coordinates rather than invented geography. Examples include Goa's Panaji/Panjim and Margao/Madgaon, historical metro names, Dharamshala/Dharamsala and Sri Vijaya Puram/Port Blair.
 
-## Recommendation contract
+The device-location shortcut compares coordinates locally with five supported metros within 50 km. It is not arbitrary precise geolocation coverage.
 
-The server sends Gemini the city name, categorical profile, source-labeled recent outdoor concentrations and eligible action IDs, titles and explanations. The model returns one ID for each of the daily routine, indoor air and lower-emission travel categories. Zod validates the shape and the service validates the options against the household and data context. After Gemini returns a valid selection, the server adds plan.source = "gemini". The UI renders the live-inference badge only for that origin and renders grounded card labels only if recent provider data was used. An explicitly marked fallback is displayed as fallback guidance. A plan with unknown origin is displayed without Gemini attribution. A server catalogue supplies the action copy and qualitative impact explanation. Household categories can add indoor and routine options. The commute selection controls eligible travel options. Shared advice remains eligible when relevant. Limited data constrains routine guidance to checking conditions. Measured values always come from their providers.
+## Air-quality acquisition and freshness
 
-The production Vercel firewall limits recommendation POSTs to three per IP per 60 seconds. The server also bounds request size and outbound calls. Provider-wide quotas still apply. See the [production QA report](PRODUCTION_QA_REPORT.md) for the observed HTTP 429 behavior.
+Provider GETs use fixed hosts, seven-second timeouts and five-minute Next.js revalidation. OpenAQ and CAMS are retrieved concurrently. OpenAQ searches physical stations within 25 km of the city centre and inspects a bounded candidate set (up to six nearby station requests across two batches). Per-pollutant observations can come from different stations. Recent readings take precedence; newer nonrecent readings are preferred before distance. Units, timestamps and pollutant identities are validated. A lack of usable data is distinguished from provider errors.
+
+CAMS is a modeled regional outdoor estimate (approximately 45 km global grid in India), not a local monitor. Its timestamp is model validity time. Both streams display PM2.5/PM10 in µg/m³ and time in IST. No synthetic AQI is calculated.
+
+| Age at evaluation | Application label | Grounding eligibility |
+| --- | --- | --- |
+| 0–3 hours | Recent | Eligible |
+| Over 3–24 hours | Delayed | Excluded |
+| Over 24 hours | Stale/outdated | Excluded |
+| Future/invalid | Invalid or future-dated | Excluded |
+
+The dashboard recomputes freshness using a 60-second clock plus focus/visibility updates, without re-fetching provider data. This clock is independent of generated plans. Server-side stored freshness and `plan.evaluatedAt` preserve the original plan evidence across response delays and later aging. The threshold is an evidence-age policy rather than a scientific exposure or health threshold.
+
+## Recommendation pipeline
+
+```text
+Validated city ID + categorical household profile
+  -> server resolves city
+  -> server retrieves and classifies station/model evidence
+  -> select eligible catalogue actions
+  -> Gemini structured JSON (one action ID per category)
+  -> Zod schema + membership validation
+  -> server-owned action text, reasons, qualitative benefits
+  -> evidence snapshot + provenance + rendered cards
+```
+
+The server prefers recent station readings, then recent CAMS estimates where appropriate, and limited general precautions when no recent evidence is usable. The model sees source-labeled data and eligible choices. It does not invent PM values, write arbitrary action text or calculate numerical benefits. Invalid model selections fail validation. `source: "gemini"` is assigned only after successful validated inference; the UI distinguishes preview, loading, errors and genuine generated output.
+
+The generation request uses a configured 20-second Gemini timeout, one attempt and structured JSON with a 512-token output cap in the audited implementation. The code defaults to `gemini-3.5-flash-lite`. `GEMINI_MODEL` can override it. The configured production value was not inspected.
+
+Client request guards prevent duplicate active submissions and outdated plans after city/profile changes. The route passes caller cancellation to generation. The per-invocation SDK fetch hook captures valid retry hints and tracks deadlines throughout body consumption. Confirmed rate limits map to 429; deadline expiry maps to 504; unexpected upstream failures use sanitized 502 responses. HTTP retry hints and Google JSON duration hints have separate validators. The recommendation timing entry excludes raw prompts, profile values and secrets. Timing instrumentation records city resolution, air-quality retrieval, Gemini duration, total duration, city ID and outcome.
+
+## Frontend and accessibility
+
+`VayuSaathiApp.tsx` coordinates the selected location, air-quality streams, household profile and plan. `LocationSelector`, `AirQualityDashboard`, `HouseholdProfileForm` and `ActionPlanPanel` manage their respective views. The glassmorphism dashboard includes regional illustrative scenery, light/dark/system themes, keyboard-operable tabs and controls, visible focus, accessible names and reduced-motion handling. The household cards allow multiple members; commute and daily priority are single choices. The selected-profile summary keeps the inputs visible. Artwork is illustrative and does not encode measured visibility or exact local weather.
+
+The background uses three original transparent cloud textures generated offline by [the artwork script](../scripts/render-clouds.py). The application ships the textures from `public/atmosphere`. CSS applies the atmosphere settings and holds the clouds still under reduced motion. The sky gradient also renders independently of the textures.
+
+## Performance and operational controls
+
+The GET dashboard and POST recommendation pipeline may repeat server-side provider retrieval; cache reuse can reduce network calls. Cold-cache station batches can add latency. Three participant-reported local warm-cache requests on November 29 returned 200 in 1.1953–6.8488 seconds; Gemini consumed approximately 98–99.7% of these requests. This is a small local sample, not a production latency benchmark.
+
+Participant-provided screenshots dated November 29 show the Vercel firewall configuration: POST requests to paths starting with `/api/recommendations`, three requests per IP per fixed 60-second window, HTTP 429 on excess. Aggregate distributed quota exhaustion remains possible; configuration verification is not an enforcement load test.
 
 ## References
 
 - [Next.js Route Handlers](https://nextjs.org/docs/app/getting-started/route-handlers)
 - [OpenAQ v3 locations](https://docs.openaq.org/api/operations/locations_get_v3_locations_get)
 - [OpenAQ latest measurements](https://docs.openaq.org/resources/latest)
-- [Open-Meteo geocoding and GeoNames attribution](https://open-meteo.com/en/docs/geocoding-api)
-- [Open-Meteo air quality and CAMS attribution](https://open-meteo.com/en/docs/air-quality-api)
+- [Open-Meteo geocoding](https://open-meteo.com/en/docs/geocoding-api)
+- [Open-Meteo air quality / CAMS](https://open-meteo.com/en/docs/air-quality-api)
 - [Gemini structured outputs](https://ai.google.dev/gemini-api/docs/structured-output)
-- [EPA indoor particulate matter guidance](https://www.epa.gov/indoor-air-quality-iaq/indoor-particulate-matter)
-
-## Frontend UI/UX architecture (Phase 2)
-
-```
-[ App Shell / RootLayout (src/app/layout.tsx) ]
-  ├── [ Skip Link ]
-  ├── [ Sticky Site Header (brand, nav links, "Powered by GenAI" badge) ]
-  ├── [ Main Content Area (src/app/page.tsx) ]
-  │     └── [ Dashboard (src/components/dashboard.tsx) ]
-  │           ├── [ Atmospheric Hero Section ]
-  │           │     ├── Title: "Breathe Better, Live Healthier"
-  │           │     ├── Search Container (Input, Clear, Search, "Use my location")
-  │           │     ├── Quick City Chips (Delhi, Mumbai, Kolkata, Bengaluru, Hyderabad)
-  │           │     └── Search Disambiguation Card (State/UT, Locality, Arrow)
-  │           ├── [ Navigation Tabs: Recommendations | About Data | Health & Safety ]
-  │           ├── [ Desktop Cockpit Grid (.dashboard-main-grid, 1.15fr : 0.85fr) ]
-  │           │     ├── Column 1: City Readings Panel (.panel)
-  │           │     │     ├── City Title Bar (Pin, Name, Region, Timestamp, Spin Refresh)
-  │           │     │     ├── Stream A: OpenAQ Station Observations (PM2.5, PM10, Station, km, IST time)
-  │           │     │     ├── Stream B: Open-Meteo CAMS Modeled Estimates (PM2.5, PM10, ~45 km global grid, IST time)
-  │           │     │     └── Transparency Notice (µg/m³, sensor vs model)
-  │           │     └── Column 2: Household Profile Section (.household-section)
-  │           │           ├── Member Toggle Cards 2x2 (Children, Older adults, Working adults, Students)
-  │           │           ├── Commute & Priority Selectors
-  │           │           ├── Active Household Focus Tags
-  │           │           └── CTA: "Create My Personalized Plan" (Sparkles, Gemini trigger)
-  │           ├── [ Full-Width Gemini Action Plan (.recommendations-panel) ]
-  │           │     ├── Plan Basis Callout (Station, model, or limited basis plus verified Gemini origin)
-  │           │     └── 3-Column Action Cards Grid
-  │           │           ├── Daily Routine Card (Action + Why this matters)
-  │           │           ├── At Home / Indoor Card (Action + Why this matters)
-  │           │           └── Travel & Commute Card (Action + Why this matters)
-  │           └── [ Educational Views: AboutDataView & HealthSafetyView ]
-  └── [ Site Footer (provider attribution, how the app works, PromptWars details) ]
-```
-
-The device-location shortcut compares coordinates locally with five supported Indian metros. It offers a metro only when it is within 50 km and identifies it as a metro search, leaving India-wide city search available. Readings and plans are scoped to the selected city ID. Each station reading displays its own observation time and station metadata.
-
-The atmospheric background uses three original transparent cloud textures from `scripts/render-clouds.py`. The artwork is generated offline and shipped in `public/atmosphere`. CSS moves and tints the layers using the current atmosphere settings. Reduced motion holds the clouds still. The sky gradient also renders independently of the artwork.
+- [Vercel WAF rate limiting](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)
+- [EPA indoor particulate matter](https://www.epa.gov/indoor-air-quality-iaq/indoor-particulate-matter)
+- [WHO air quality guidelines](https://www.who.int/publications/i/item/9789240034228)

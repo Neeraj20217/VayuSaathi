@@ -78,6 +78,7 @@ const CITY_ARTWORK = [
 const REGION_ALIASES = new Map<string, RegionKey>([
   ["national capital territory of delhi", "delhi"], ["nct of delhi", "delhi"], ["delhi nct", "delhi"],
   ["orissa", "odisha"], ["uttaranchal", "uttarakhand"], ["pondicherry", "puducherry"],
+  ["andaman and nicobar", "andaman and nicobar islands"], ["laccadives", "lakshadweep"],
 ]);
 
 function normalize(value: string) {

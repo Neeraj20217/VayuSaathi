@@ -56,3 +56,22 @@ The Next.js lint preset currently relies on plugins with ESLint 9 peer support. 
 ## Production status · 22 November 2026
 
 The earlier deployment and publication planning items are now implemented. GitHub `main` is public, Vercel hosts the production application, and a Vercel firewall rule limits recommendation POSTs to three per IP per 60 seconds. Provider-wide quotas still apply. The [production QA report](PRODUCTION_QA_REPORT.md) records the initial checks and the deployed mobile correction. The [submission checklist](CHALLENGE_REQUIREMENTS.md) tracks the remaining work.
+
+## 28–29 November 2026 · Release-candidate decisions
+
+These decisions supersede earlier descriptions where applicable; the previous entries remain historical records.
+
+| Concern | Decision and rationale |
+| --- | --- |
+| Geographical reliability | Keep exact/prefix/population ranking for ordinary searches; support verified city aliases and canonical state qualifiers rather than globally changing ranking. Do not mislabel provider coordinates. State searches give guidance instead of suggesting misleading out-of-state homonyms. |
+| Nationwide QA | Test representative locations across all states and union territories; sample live air quality separately. Treat missing station coverage as a provider limitation unless presentation or grounding is incorrect. |
+| Data acquisition versus AI | Use OpenAQ/CAMS for facts, Gemini for constrained action selection only. This reduces hallucination risk, costs and unnecessary inference requests. |
+| Freshness policy | Retain 3-hour/24-hour evidence-age bands. Keep older readings visible with explicit exclusion. Recompute dashboard age locally while preserving the server's original generated-plan evidence and evaluation timestamp. |
+| User experience | Refine the household, commute, priority and plan controls with consistent glass surfaces, keyboard semantics, reduced motion, responsive layout and honest loading/error states. |
+| Reliability | Reuse same-query completed and in-flight lookups; guard against stale responses and duplicate active plan requests. Use per-request SDK error tracking through response-body consumption, strict retry parsing and sanitized failure responses. |
+| Performance | Instrument stages before optimizing. Three local warm-cache requests were successful; Gemini accounted for most measured duration. Avoid speculative backend rewrites before submission. Cold-cache and production timings remain open. |
+| Security and quota | Keep server-side validation, vetted catalogue and environment-only credentials. Retain the verified per-IP Vercel firewall configuration; a distributed/global budget remains an open operational limitation. |
+| Release discipline | Participant approves local behavior before deployment. Independent Codex review and targeted Antigravity fixes were repeated using fixtures before controlled live tests. Preserve history and secrets, and publish only the final reviewed changes to the sole remote branch `main`. |
+| Hackathon compliance | Maintain a public repository below 10 MB with one remote branch, complete code, clear README and all required submission artifacts. Recheck size and remote branches after publishing. |
+
+The latest known defect fixes and 72-test suite passed in Antigravity's local report. The final code snapshot, exact deployed commit, production smoke test and submission links are recorded only after they are verified.

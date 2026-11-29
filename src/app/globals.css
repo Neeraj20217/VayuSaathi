@@ -664,6 +664,22 @@ button.glass-control:hover:enabled {
   background: transparent;
 }
 
+.city-search-field::-webkit-search-decoration,
+.city-search-field::-webkit-search-cancel-button,
+.city-search-field::-webkit-search-results-button,
+.city-search-field::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.city-search-field::-ms-clear,
+.city-search-field::-ms-reveal {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .city-search-slot,
   .city-search-dock,

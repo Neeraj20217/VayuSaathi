@@ -24,11 +24,17 @@ export function ThemeSwitcher() {
   const activeIndex = THEMES.findIndex((t) => t.value === activeTheme);
   const groupRef = useRef<HTMLDivElement>(null);
 
-  /* Keyboard: ArrowLeft / ArrowRight cycle through options */
+  /* Keyboard: ArrowLeft/ArrowUp and ArrowRight/ArrowDown cycle through options */
   function handleKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    let dir = 0;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+      dir = 1;
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+      dir = -1;
+    } else {
+      return;
+    }
     e.preventDefault();
-    const dir = e.key === "ArrowRight" ? 1 : -1;
     const next = (activeIndex + dir + THEMES.length) % THEMES.length;
     setTheme(THEMES[next].value);
     // Move focus to the newly active button

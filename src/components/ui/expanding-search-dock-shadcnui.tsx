@@ -76,7 +76,7 @@ export function ExpandingSearchDock({
           variant="ghost"
           className="absolute right-0.5 top-1/2 size-8 -translate-y-1/2 rounded-full text-muted-foreground"
           aria-label="Collapse city search"
-          disabled={disabled || resultsOpen}
+          disabled={disabled}
           onClick={collapse}
         >
           <ChevronLeft aria-hidden="true" />

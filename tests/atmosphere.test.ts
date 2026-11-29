@@ -41,6 +41,7 @@ describe("resolveCitySkyline", () => {
     }
     expect(resolveCitySkyline(makeCity(1, "Leh", "Ladakh"))).toBe("region:ladakh");
     expect(resolveCitySkyline(makeCity(1, "Port Blair", "Andaman & Nicobar Islands"))).toBe("region:andaman and nicobar islands");
+    expect(resolveCitySkyline(makeCity(1259385, "Port Blair", "Andaman and Nicobar"))).toBe("region:andaman and nicobar islands");
     expect(resolveCitySkyline(makeCity(1, "Bomdila", "Unknown"))).toBe("generic");
     expect(computeAtmosphereState({ city: chanderi, air: null, loading: true }).landmarkLabel)
       .toContain("Madhya Pradesh regional scene");

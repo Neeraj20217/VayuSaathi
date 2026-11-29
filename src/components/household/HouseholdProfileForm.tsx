@@ -1,7 +1,24 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { Baby, Briefcase, Car, Compass, GraduationCap, Loader2, Sparkles, User } from "lucide-react";
+import {
+  Baby,
+  Bike,
+  Briefcase,
+  CalendarClock,
+  Car,
+  Compass,
+  GraduationCap,
+  HeartHandshake,
+  Home,
+  Leaf,
+  Loader2,
+  Sparkles,
+  Sun,
+  TrainFront,
+  Users,
+  Wind,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,6 +43,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { TiltCard } from "@/components/ui/tilt-card";
 import { commutes, members, priorities, type Profile } from "@/lib/contracts";
 import { cn } from "@/lib/utils";
 
@@ -34,16 +52,42 @@ const MEMBER_META: Record<
   { icon: typeof Baby; hint: string }
 > = {
   Children: { icon: Baby, hint: "Play spaces and outdoor activity timing" },
-  "Older adults": { icon: User, hint: "Shared sitting rooms and daily breaks" },
+  "Older adults": { icon: HeartHandshake, hint: "Shared sitting rooms and daily breaks" },
   "Working adults": { icon: Briefcase, hint: "Work breaks and regular travel" },
   Students: { icon: GraduationCap, hint: "School commute and outdoor breaks" },
 };
 
-const PRIORITY_HINTS: Record<Profile["priority"], string> = {
-  "Flexible errands": "Shift timing or combine routine trips",
-  "Outdoor activity": "Plan discretionary outdoor time carefully",
-  "Indoor air": "Prioritize indoor particulate source control",
-  "Lower-emission travel": "Favor shared, transit, or consolidated trips",
+const COMMUTE_META: Record<
+  Profile["commute"],
+  { icon: typeof Car; hint: string }
+> = {
+  "No regular commute": { icon: Home, hint: "Mostly at home or occasional errands" },
+  "Car or two-wheeler": { icon: Car, hint: "Personal vehicle or two-wheeler" },
+  "Shared ride": { icon: Users, hint: "Carpool or shared cab" },
+  "Public transport": { icon: TrainFront, hint: "Metro, bus, or suburban rail" },
+  "Walking or cycling": { icon: Bike, hint: "On foot or by bicycle" },
+};
+
+const PRIORITY_META: Record<
+  Profile["priority"],
+  { icon: typeof CalendarClock; hint: string }
+> = {
+  "Flexible errands": {
+    icon: CalendarClock,
+    hint: "Shift timing or combine routine trips",
+  },
+  "Outdoor activity": {
+    icon: Sun,
+    hint: "Plan discretionary outdoor time carefully",
+  },
+  "Indoor air": {
+    icon: Wind,
+    hint: "Prioritize indoor particulate source control",
+  },
+  "Lower-emission travel": {
+    icon: Leaf,
+    hint: "Favor shared, transit, or consolidated trips",
+  },
 };
 
 interface HouseholdProfileFormProps {
@@ -70,6 +114,7 @@ export function HouseholdProfileForm({
   onSubmit,
 }: HouseholdProfileFormProps) {
   const showMissingMembersError = Boolean(validationError && profile.members.length === 0);
+  const SelectedCommuteIcon = COMMUTE_META[profile.commute].icon;
 
   return (
     <GlassCard>
@@ -87,15 +132,34 @@ export function HouseholdProfileForm({
           <FieldGroup className="gap-5">
             {/* Household member checkboxes */}
             <FieldSet data-invalid={showMissingMembersError || undefined}>
-              <FieldLegend variant="label" className="mb-1 text-sm font-semibold text-foreground">
-                Household members
-              </FieldLegend>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <FieldLegend
+                  variant="label"
+                  className="mb-0 flex items-center gap-1.5 text-sm font-semibold text-foreground"
+                >
+                  <Users className="size-4 text-muted-foreground" aria-hidden="true" />
+                  <span>Household members</span>
+                </FieldLegend>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "rounded-md text-[11px] font-medium transition-colors",
+                    profile.members.length > 0
+                      ? "border-station-border bg-station-surface/80 text-station"
+                      : "border-border/80 bg-(--glass-cell-bg) text-muted-foreground"
+                  )}
+                >
+                  {profile.members.length > 0
+                    ? `${profile.members.length} selected`
+                    : "Choose 1 or more"}
+                </Badge>
+              </div>
               <FieldDescription className="text-xs text-muted-foreground">
                 Select at least one group that applies to your home.
               </FieldDescription>
 
               <div
-                className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
                 data-slot="checkbox-group"
                 aria-describedby={showMissingMembersError ? "household-members-error" : undefined}
               >
@@ -105,42 +169,62 @@ export function HouseholdProfileForm({
                   const { icon: Icon, hint } = MEMBER_META[member];
 
                   return (
-                    <Field
+                    <TiltCard
                       key={member}
-                      orientation="horizontal"
-                      data-invalid={showMissingMembersError || undefined}
-                      className={cn(
-                        "relative min-h-12 items-start gap-2.5 rounded-lg border p-3 transition-colors",
-                        checked
-                          ? "border-primary bg-station-surface/85 text-foreground"
-                          : "border-border/85 bg-(--glass-subcard-bg) text-foreground hover:bg-muted/65"
-                      )}
+                      maxTilt={3.5}
+                      hoverScale={1.01}
+                      glareOpacity={0.1}
+                      className="rounded-xl"
                     >
-                      <Checkbox
-                        id={id}
-                        checked={checked}
-                        disabled={disabled}
-                        onCheckedChange={() => onToggleMember(member)}
-                        aria-invalid={showMissingMembersError || undefined}
-                        className="relative z-10 mt-0.5"
-                      />
-                      <FieldContent className="gap-0.5">
-                        <FieldLabel
-                          htmlFor={id}
-                          className="cursor-pointer gap-1.5 text-sm font-medium leading-tight after:absolute after:inset-0"
-                        >
-                          <Icon
+                      <Field
+                        orientation="vertical"
+                        data-invalid={showMissingMembersError || undefined}
+                        className={cn(
+                          "relative h-full justify-between gap-2.5 rounded-xl border p-3.5 backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none",
+                          "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/60 has-[:focus-visible]:ring-offset-1",
+                          checked
+                            ? "border-station bg-station-surface/90 text-foreground ring-1 ring-station/25 shadow-[inset_0_1px_0_var(--glass-rim-highlight),0_4px_14px_-4px_rgba(27,94,67,0.18)] dark:border-primary dark:bg-station-surface/95 dark:ring-primary/30 dark:shadow-[inset_0_1px_0_rgba(241,243,245,0.14),0_6px_18px_-6px_rgba(0,0,0,0.45)]"
+                            : showMissingMembersError
+                              ? "border-destructive/55 bg-(--glass-cell-bg) text-foreground shadow-[inset_0_1px_0_var(--glass-top-highlight)] hover:border-destructive/80 hover:bg-(--glass-subcard-bg)"
+                              : "border-border/80 bg-(--glass-cell-bg) text-foreground shadow-[inset_0_1px_0_var(--glass-top-highlight)] hover:border-station-border/70 hover:bg-(--glass-subcard-bg)"
+                        )}
+                      >
+                        <div className="flex w-full items-start justify-between gap-2">
+                          <div
                             className={cn(
-                              "size-4 shrink-0",
-                              checked ? "text-station" : "text-muted-foreground"
+                              "grid size-9 shrink-0 place-items-center rounded-lg border transition-colors duration-150 motion-reduce:transition-none",
+                              checked
+                                ? "border-station-border/80 bg-primary/12 text-station dark:border-primary/45 dark:bg-primary/20 dark:text-primary"
+                                : "border-border/75 bg-card/85 text-muted-foreground"
                             )}
                             aria-hidden="true"
+                          >
+                            <Icon className="size-[18px]" strokeWidth={1.85} />
+                          </div>
+
+                          <Checkbox
+                            id={id}
+                            checked={checked}
+                            disabled={disabled}
+                            onCheckedChange={() => onToggleMember(member)}
+                            aria-invalid={showMissingMembersError || undefined}
+                            className="relative z-10 mt-0.5 size-4.5 rounded-[5px]"
                           />
-                          <span>{member}</span>
-                        </FieldLabel>
-                        <span className="text-xs font-normal text-muted-foreground">{hint}</span>
-                      </FieldContent>
-                    </Field>
+                        </div>
+
+                        <FieldContent className="gap-1">
+                          <FieldLabel
+                            htmlFor={id}
+                            className="cursor-pointer text-sm font-semibold leading-tight tracking-tight text-foreground after:absolute after:inset-0"
+                          >
+                            <span>{member}</span>
+                          </FieldLabel>
+                          <span className="text-xs leading-relaxed font-normal text-muted-foreground">
+                            {hint}
+                          </span>
+                        </FieldContent>
+                      </Field>
+                    </TiltCard>
                   );
                 })}
               </div>
@@ -168,16 +252,34 @@ export function HouseholdProfileForm({
               >
                 <SelectTrigger
                   id="commute-select"
-                  className="h-11 w-full bg-card text-sm dark:bg-card dark:hover:bg-accent"
+                  className="min-h-12 w-full rounded-xl border-border/80 bg-(--glass-cell-bg) px-3 py-2 text-sm text-foreground shadow-[inset_0_1px_0_var(--glass-top-highlight)] backdrop-blur-md hover:border-station-border/70 hover:bg-(--glass-subcard-bg) data-[state=open]:border-station data-[state=open]:bg-(--glass-subcard-bg) data-[state=open]:ring-2 data-[state=open]:ring-station/20 dark:bg-(--glass-cell-bg) dark:hover:bg-(--glass-subcard-bg) dark:data-[state=open]:border-primary dark:data-[state=open]:ring-primary/25"
                 >
-                  <SelectValue placeholder="Choose your regular commute" />
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="grid size-7 shrink-0 place-items-center rounded-lg border border-station-border/70 bg-primary/10 text-station dark:border-primary/40 dark:bg-primary/15 dark:text-primary"
+                    >
+                      <SelectedCommuteIcon className="size-4" strokeWidth={1.85} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-left font-medium">
+                      <SelectValue placeholder="Choose your regular commute" />
+                    </span>
+                  </div>
                 </SelectTrigger>
-                <SelectContent>
-                  {commutes.map((commute) => (
-                    <SelectItem key={commute} value={commute} className="min-h-10">
-                      {commute}
-                    </SelectItem>
-                  ))}
+                <SelectContent position="popper" sideOffset={6} align="start">
+                  {commutes.map((commute) => {
+                    const { icon: CommuteIcon, hint } = COMMUTE_META[commute];
+                    return (
+                      <SelectItem
+                        key={commute}
+                        value={commute}
+                        icon={<CommuteIcon className="size-4" strokeWidth={1.85} />}
+                        description={hint}
+                      >
+                        {commute}
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
               <FieldDescription className="text-xs text-muted-foreground">
@@ -188,6 +290,7 @@ export function HouseholdProfileForm({
             {/* Daily priority RadioGroup */}
             <FieldSet>
               <FieldLegend
+                id="daily-priority-legend"
                 variant="label"
                 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-foreground"
               >
@@ -197,38 +300,84 @@ export function HouseholdProfileForm({
 
               <RadioGroup
                 value={profile.priority}
+                aria-labelledby="daily-priority-legend"
                 onValueChange={(value) => onPriorityChange(value as Profile["priority"])}
+                onKeyDown={(event) => {
+                  if (disabled) return;
+                  let delta = 0;
+                  if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+                    delta = 1;
+                  } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+                    delta = -1;
+                  } else {
+                    return;
+                  }
+                  event.preventDefault();
+                  const currentIndex = priorities.indexOf(profile.priority);
+                  const baseIndex = currentIndex >= 0 ? currentIndex : 0;
+                  const nextIndex = (baseIndex + delta + priorities.length) % priorities.length;
+                  const nextPriority = priorities[nextIndex];
+                  const nextId = `priority-${nextPriority.toLowerCase().replace(/\s+/g, "-")}`;
+                  onPriorityChange(nextPriority);
+                  document.getElementById(nextId)?.focus();
+                }}
                 disabled={disabled}
-                className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
               >
                 {priorities.map((priority) => {
                   const id = `priority-${priority.toLowerCase().replace(/\s+/g, "-")}`;
                   const selected = profile.priority === priority;
+                  const { icon: Icon, hint } = PRIORITY_META[priority];
 
                   return (
-                    <Field
+                    <TiltCard
                       key={priority}
-                      orientation="horizontal"
-                      className={cn(
-                        "relative min-h-11 items-start gap-2.5 rounded-lg border p-2.5 transition-colors",
-                        selected
-                          ? "border-primary bg-station-surface/85 text-foreground"
-                          : "border-border/85 bg-(--glass-subcard-bg) text-foreground hover:bg-muted/65"
-                      )}
+                      maxTilt={3.5}
+                      hoverScale={1.01}
+                      glareOpacity={0.1}
+                      className="rounded-xl"
                     >
-                      <RadioGroupItem id={id} value={priority} className="relative z-10 mt-0.5" />
-                      <FieldContent className="gap-0.5">
-                        <FieldLabel
-                          htmlFor={id}
-                          className="cursor-pointer text-sm font-medium leading-tight after:absolute after:inset-0"
+                      <Field
+                        orientation="horizontal"
+                        className={cn(
+                          "relative h-full items-start gap-2.5 rounded-xl border p-3 backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none",
+                          "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/60 has-[:focus-visible]:ring-offset-1",
+                          selected
+                            ? "border-station bg-station-surface/90 text-foreground ring-1 ring-station/25 shadow-[inset_0_1px_0_var(--glass-rim-highlight),0_4px_14px_-4px_rgba(27,94,67,0.18)] dark:border-primary dark:bg-station-surface/95 dark:ring-primary/30 dark:shadow-[inset_0_1px_0_rgba(241,243,245,0.14),0_6px_18px_-6px_rgba(0,0,0,0.45)]"
+                            : "border-border/80 bg-(--glass-cell-bg) text-foreground shadow-[inset_0_1px_0_var(--glass-top-highlight)] hover:border-station-border/70 hover:bg-(--glass-subcard-bg)"
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "grid size-8 shrink-0 place-items-center rounded-lg border transition-colors duration-150 motion-reduce:transition-none",
+                            selected
+                              ? "border-station-border/80 bg-primary/12 text-station dark:border-primary/45 dark:bg-primary/20 dark:text-primary"
+                              : "border-border/75 bg-card/85 text-muted-foreground"
+                          )}
+                          aria-hidden="true"
                         >
-                          {priority}
-                        </FieldLabel>
-                        <span className="text-xs font-normal text-muted-foreground">
-                          {PRIORITY_HINTS[priority]}
-                        </span>
-                      </FieldContent>
-                    </Field>
+                          <Icon className="size-4" strokeWidth={1.85} />
+                        </div>
+
+                        <FieldContent className="min-w-0 flex-1 gap-0.5">
+                          <FieldLabel
+                            htmlFor={id}
+                            className="cursor-pointer text-sm font-semibold leading-tight tracking-tight text-foreground after:absolute after:inset-0"
+                          >
+                            <span>{priority}</span>
+                          </FieldLabel>
+                          <span className="text-xs leading-snug font-normal text-muted-foreground">
+                            {hint}
+                          </span>
+                        </FieldContent>
+
+                        <RadioGroupItem
+                          id={id}
+                          value={priority}
+                          className="relative z-10 mt-0.5 size-4.5 shrink-0"
+                        />
+                      </Field>
+                    </TiltCard>
                   );
                 })}
               </RadioGroup>

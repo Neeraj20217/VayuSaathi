@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { POPULAR_METROS, type LocationOrigin } from "@/lib/air-quality-utils";
 import type { City } from "@/lib/contracts";
+import { findIndianStateMatch } from "@/lib/india-states";
 import { cn } from "@/lib/utils";
 
 interface LocationSelectorProps {
@@ -33,6 +34,7 @@ interface LocationSelectorProps {
   onDismissMatches: () => void;
   city: City | null;
   searching: boolean;
+  submitting?: boolean;
   locating: boolean;
   searchError: string;
   locationNotice: string;
@@ -42,6 +44,11 @@ interface LocationSelectorProps {
   onClearSearch: () => void;
 }
 
+function getCityOptionValue(item: City) {
+  const meta = [item.locality, item.region, "India"].filter(Boolean).join(" · ");
+  return `${item.id}-${item.name}-${meta}`;
+}
+
 export function LocationSelector({
   query,
   onQueryChange,
@@ -49,6 +56,7 @@ export function LocationSelector({
   onDismissMatches,
   city,
   searching,
+  submitting = false,
   locating,
   searchError,
   locationNotice,
@@ -57,20 +65,74 @@ export function LocationSelector({
   onUseLocation,
   onClearSearch,
 }: LocationSelectorProps) {
+  const anchorRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const dockTriggerRef = useRef<HTMLButtonElement>(null);
   const [searchExpanded, setSearchExpanded] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
+  const resultsListId = useId();
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const [openReason, setOpenReason] = useState<"autocomplete" | "submit">("autocomplete");
+  const [selection, setSelection] = useState<{
+    forMatches: City[] | null;
+    index: number;
+    domId?: string;
+  }>({
+    forMatches: null,
+    index: -1,
+  });
 
-  const showResultsPopover =
-    popoverOpen && matches !== null;
-  const busy = searching || locating;
+  const stateMatch = useMemo(() => findIndianStateMatch(query), [query]);
+  const hasPopoverContent =
+    matches !== null ||
+    (openReason === "autocomplete" && searching) ||
+    (searchExpanded && Boolean(searchError));
+  const showResultsPopover = popoverOpen && hasPopoverContent;
+  const interactionLocked = locating || submitting;
+
+  const activeIndex = useMemo(() => {
+    if (!matches || matches.length === 0) return -1;
+    if (selection.forMatches === matches) {
+      return selection.index >= 0 && selection.index < matches.length ? selection.index : -1;
+    }
+    return openReason === "submit" ? 0 : -1;
+  }, [matches, selection, openReason]);
+
+  const activeOption =
+    activeIndex >= 0 && matches && matches[activeIndex] ? matches[activeIndex] : null;
+  const activeCommandValue = activeOption ? getCityOptionValue(activeOption) : "__none__";
+  const activeDescendantId =
+    showResultsPopover && activeOption && selection.forMatches === matches
+      ? selection.domId
+      : undefined;
+
+  function selectMatchIndex(nextMatches: City[], nextIndex: number) {
+    const target = nextIndex >= 0 ? nextMatches[nextIndex] : undefined;
+    const domId = target
+      ? document.querySelector(`[data-city-id="${target.id}"]`)?.id || undefined
+      : undefined;
+    setSelection({ forMatches: nextMatches, index: nextIndex, domId });
+  }
+
+  useEffect(() => {
+    if (openReason === "submit" && showResultsPopover && matches && matches.length > 0) {
+      resultsRef.current?.focus();
+    }
+  }, [openReason, showResultsPopover, matches]);
+
+  useEffect(() => {
+    if (!showResultsPopover || !activeOption) return;
+    document
+      .querySelector(`[data-city-id="${activeOption.id}"]`)
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [showResultsPopover, activeOption]);
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!searchExpanded || busy || query.trim().length < 2) return;
+    if (!searchExpanded || interactionLocked || query.trim().length < 2) return;
+    setOpenReason("submit");
     setPopoverOpen(true);
+    setSelection({ forMatches: null, index: -1 });
     onSearch(query);
   }
 
@@ -81,7 +143,14 @@ export function LocationSelector({
   function handleSelectMatch(selected: City) {
     onChooseCity(selected, "selected");
     setPopoverOpen(false);
+    setSelection({ forMatches: null, index: -1 });
     restoreSearchFocus();
+  }
+
+  function closePopoverFromInput() {
+    setPopoverOpen(false);
+    setSelection({ forMatches: null, index: -1 });
+    onDismissMatches();
   }
 
   return (
@@ -91,19 +160,27 @@ export function LocationSelector({
             open={showResultsPopover}
             onOpenChange={(open) => {
               setPopoverOpen(open);
-              if (!open) onDismissMatches();
+              if (!open) {
+                setSelection({ forMatches: null, index: -1 });
+                onDismissMatches();
+              }
             }}
           >
             <PopoverAnchor asChild>
-              <div className="city-search-slot relative min-w-0" data-expanded={searchExpanded}>
+              <div ref={anchorRef} className="city-search-slot relative min-w-0" data-expanded={searchExpanded}>
                 <ExpandingSearchDock
                   expanded={searchExpanded}
-                  onExpandedChange={setSearchExpanded}
+                  onExpandedChange={(expanded) => {
+                    setSearchExpanded(expanded);
+                    if (!expanded) {
+                      closePopoverFromInput();
+                    }
+                  }}
                   inputRef={inputRef}
                   triggerRef={dockTriggerRef}
-                  disabled={busy}
+                  disabled={interactionLocked}
                   resultsOpen={showResultsPopover}
-                  canSubmit={query.trim().length >= 2 && !busy}
+                  canSubmit={query.trim().length >= 2 && !interactionLocked}
                   searching={searching}
                 >
                   <label htmlFor="city-query" className="sr-only">
@@ -113,18 +190,63 @@ export function LocationSelector({
                     id="city-query"
                     ref={inputRef}
                     type="search"
+                    enterKeyHint="search"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={query}
                     placeholder="Search Indian city or town (e.g. Delhi, Mumbai, Chanderi)"
                     required={searchExpanded}
                     disabled={!searchExpanded}
                     minLength={2}
                     maxLength={80}
-                    readOnly={busy}
+                    readOnly={interactionLocked}
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={showResultsPopover}
+                    aria-controls={showResultsPopover ? resultsListId : undefined}
+                    aria-activedescendant={activeDescendantId}
                     aria-describedby={searchError ? "city-search-error" : undefined}
                     className="city-search-field h-full rounded-full pr-16 pl-9 text-sm sm:text-base"
                     onChange={(e) => {
-                      onQueryChange(e.target.value);
-                      setPopoverOpen(false);
+                      const nextValue = e.target.value;
+                      onQueryChange(nextValue);
+                      setSelection({ forMatches: null, index: -1 });
+                      if (nextValue.trim().length >= 3) {
+                        setOpenReason("autocomplete");
+                        setPopoverOpen(true);
+                      } else {
+                        setPopoverOpen(false);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape" && showResultsPopover) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        closePopoverFromInput();
+                        return;
+                      }
+                      if (!showResultsPopover || !matches || matches.length === 0) return;
+
+                      if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        const nextIndex = activeIndex < 0 ? 0 : (activeIndex + 1) % matches.length;
+                        selectMatchIndex(matches, nextIndex);
+                      } else if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        const nextIndex =
+                          activeIndex <= 0 ? matches.length - 1 : activeIndex - 1;
+                        selectMatchIndex(matches, nextIndex);
+                      } else if (e.key === "Home") {
+                        e.preventDefault();
+                        selectMatchIndex(matches, 0);
+                      } else if (e.key === "End") {
+                        e.preventDefault();
+                        selectMatchIndex(matches, matches.length - 1);
+                      } else if (e.key === "Enter" && activeOption) {
+                        e.preventDefault();
+                        handleSelectMatch(activeOption);
+                      }
                     }}
                   />
                   {query && (
@@ -133,10 +255,11 @@ export function LocationSelector({
                       variant="ghost"
                       size="icon"
                       className="absolute right-8 top-1/2 size-7 -translate-y-1/2 rounded-full text-muted-foreground hover:text-foreground"
-                      disabled={busy}
+                      disabled={interactionLocked}
                       onClick={() => {
                         onClearSearch();
                         setPopoverOpen(false);
+                        setSelection({ forMatches: null, index: -1 });
                         inputRef.current?.focus();
                       }}
                       aria-label="Clear city search query"
@@ -150,64 +273,141 @@ export function LocationSelector({
 
             <PopoverContent
               align="start"
+              side="bottom"
               sideOffset={6}
               aria-label="City search results"
               onOpenAutoFocus={(event) => {
                 event.preventDefault();
-                resultsRef.current?.focus();
+                if (openReason === "submit") {
+                  resultsRef.current?.focus();
+                }
               }}
-              onEscapeKeyDown={restoreSearchFocus}
-              className="w-[var(--radix-popover-trigger-width)] min-w-[280px] p-0"
+              onInteractOutside={(event) => {
+                if (anchorRef.current?.contains(event.target as Node)) {
+                  event.preventDefault();
+                }
+              }}
+              onEscapeKeyDown={(event) => {
+                if (!showResultsPopover) return;
+                event.preventDefault();
+                event.stopPropagation();
+                closePopoverFromInput();
+                restoreSearchFocus();
+              }}
+              className="w-[var(--radix-popover-trigger-width)] min-w-[280px] max-w-[calc(100vw-2rem)] p-0"
             >
-              <Command shouldFilter={false}>
-                <CommandList ref={resultsRef} aria-label="Matching cities">
-                  {matches && matches.length === 0 ? (
-                    <CommandEmpty className="px-4 py-5 text-sm text-muted-foreground">
-                      No matching Indian locations found. Check the spelling or try a nearby town.
-                    </CommandEmpty>
-                  ) : (
-                    <CommandGroup
-                      heading={`Matching Indian places (${matches?.length ?? 0})`}
+              <Command
+                shouldFilter={false}
+                loop
+                value={activeCommandValue}
+                onValueChange={(value) => {
+                  if (!matches) return;
+                  const idx = matches.findIndex((item) => getCityOptionValue(item) === value);
+                  selectMatchIndex(matches, idx);
+                }}
+              >
+                <CommandList
+                  id={resultsListId}
+                  ref={resultsRef}
+                  aria-label="Matching cities"
+                  className="max-h-[min(18rem,45vh)]"
+                >
+                  {searching && matches === null ? (
+                    <div
+                      className="flex items-center gap-2.5 px-4 py-4 text-sm text-muted-foreground"
+                      role="status"
                     >
-                      {(matches ?? []).map((item) => {
-                        const isSelected = item.id === city?.id;
-                        const meta = [item.locality, item.region, "India"]
-                          .filter(Boolean)
-                          .join(" · ");
-                        return (
-                          <CommandItem
-                            key={item.id}
-                            value={`${item.id}-${item.name}-${meta}`}
-                            onSelect={() => handleSelectMatch(item)}
-                            className={cn(
-                              "flex min-h-11 items-center justify-between gap-3 px-3 py-2",
-                              isSelected && "bg-station-surface text-station"
-                            )}
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="truncate font-medium text-foreground">
-                                {item.name}
+                      <Loader2
+                        className="size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none"
+                        aria-hidden="true"
+                      />
+                      <span>Searching Indian cities and towns…</span>
+                    </div>
+                  ) : searchError && matches === null ? (
+                    <div
+                      className="flex items-start gap-2.5 px-4 py-3.5 text-sm text-destructive"
+                      role="alert"
+                    >
+                      <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                      <span>{searchError}</span>
+                    </div>
+                  ) : matches && matches.length === 0 ? (
+                    stateMatch ? (
+                      <div className="px-4 py-4 text-sm" role="status">
+                        <p className="font-medium text-foreground">
+                          {stateMatch.name} is an Indian state or union territory
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Air quality is reported for individual cities and towns. Try searching{" "}
+                          {stateMatch.examples.join(", ")} or another town in {stateMatch.name}.
+                        </p>
+                      </div>
+                    ) : (
+                      <CommandEmpty className="px-4 py-5 text-sm text-muted-foreground">
+                        No matching Indian cities or towns found. Check the spelling or try a nearby town.
+                      </CommandEmpty>
+                    )
+                  ) : (
+                    <>
+                      {stateMatch && (
+                        <div
+                          className="border-b border-border/70 bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+                          role="note"
+                        >
+                          <p className="font-medium text-foreground">
+                            {stateMatch.name} is an Indian state or union territory
+                          </p>
+                          <p className="mt-0.5">
+                            Air quality is reported for individual cities and towns. Try searching{" "}
+                            {stateMatch.examples.join(", ")} or another town in {stateMatch.name}.
+                            Matching places are listed below.
+                          </p>
+                        </div>
+                      )}
+                      <CommandGroup
+                        heading={`Matching Indian places (${matches?.length ?? 0})`}
+                      >
+                        {(matches ?? []).map((item) => {
+                          const isSelected = item.id === city?.id;
+                          const meta = [item.locality, item.region, "India"]
+                            .filter(Boolean)
+                            .join(" · ");
+                          return (
+                            <CommandItem
+                              key={item.id}
+                              data-city-id={item.id}
+                              value={getCityOptionValue(item)}
+                              onSelect={() => handleSelectMatch(item)}
+                              className={cn(
+                                "flex min-h-11 items-center justify-between gap-3 px-3 py-2",
+                                isSelected && "bg-station-surface text-station"
+                              )}
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate font-medium text-foreground">
+                                  {item.name}
+                                </div>
+                                <div className="truncate text-xs text-muted-foreground">{meta}</div>
                               </div>
-                              <div className="truncate text-xs text-muted-foreground">{meta}</div>
-                            </div>
-                            {isSelected ? (
-                              <Badge
-                                variant="outline"
-                                className="border-station-border bg-card text-station"
-                              >
-                                <Check className="size-3" aria-hidden="true" />
-                                Selected
-                              </Badge>
-                            ) : (
-                              <ArrowRight
-                                className="size-4 shrink-0 text-muted-foreground"
-                                aria-hidden="true"
-                              />
-                            )}
-                          </CommandItem>
-                        );
-                      })}
-                    </CommandGroup>
+                              {isSelected ? (
+                                <Badge
+                                  variant="outline"
+                                  className="border-station-border bg-card text-station"
+                                >
+                                  <Check className="size-3" aria-hidden="true" />
+                                  Selected
+                                </Badge>
+                              ) : (
+                                <ArrowRight
+                                  className="size-4 shrink-0 text-muted-foreground"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </CommandItem>
+                          );
+                        })}
+                      </CommandGroup>
+                    </>
                   )}
                 </CommandList>
               </Command>
@@ -219,10 +419,11 @@ export function LocationSelector({
             variant="outline"
             className="glass-control min-h-11 shrink-0 border-input px-3.5 font-medium text-foreground"
             onClick={() => {
+              setOpenReason("submit");
               setPopoverOpen(true);
               onUseLocation();
             }}
-            disabled={busy}
+            disabled={interactionLocked}
           >
             {locating ? (
               <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
@@ -247,8 +448,9 @@ export function LocationSelector({
               <button
                 key={metro.query}
                 type="button"
-                disabled={busy}
+                disabled={interactionLocked}
                 onClick={() => {
+                  setOpenReason("submit");
                   setPopoverOpen(true);
                   onSearch(metro.query);
                 }}
@@ -278,7 +480,10 @@ export function LocationSelector({
               type="button"
               variant="ghost"
               size="xs"
-              onClick={() => setPopoverOpen(true)}
+              onClick={() => {
+                setOpenReason("submit");
+                setPopoverOpen(true);
+              }}
             >
               Show choices
             </Button>
@@ -290,7 +495,9 @@ export function LocationSelector({
             className="rounded-md border border-border/90 bg-card px-3 py-2 text-sm text-muted-foreground shadow-2xs"
             role="status"
           >
-            No matching Indian locations found. Check the spelling or try a nearby town.
+            {stateMatch
+              ? `${stateMatch.name} is an Indian state or union territory — search for a city or town in ${stateMatch.name} (e.g., ${stateMatch.examples.join(", ")}).`
+              : "No matching Indian cities or towns found. Check the spelling or try a nearby town."}
           </p>
         )}
 
@@ -304,7 +511,7 @@ export function LocationSelector({
           </Alert>
         )}
 
-        {searchError && (
+        {searchError && !showResultsPopover && (
           <Alert
             id="city-search-error"
             variant="destructive"
