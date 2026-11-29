@@ -1,7 +1,8 @@
 import { requestSchema } from "@/lib/contracts";
 import { getAirQuality } from "@/lib/server/air-quality";
 import { resolveCity } from "@/lib/server/geocoding";
-import { generatePlan, UpstreamRecommendationError } from "@/lib/server/recommendations";
+import { generatePlan } from "@/lib/server/recommendations";
+import { UpstreamRecommendationError } from "@/lib/server/gemini-transport";
 
 const limit = 2048;
 

@@ -1,9 +1,9 @@
 import "server-only";
 import { z } from "zod";
 import { pollutants, type City, type AirQuality, type DataSource, type Freshness, type Pollutant, type Reading } from "@/lib/contracts";
+import { classifyReadingFreshness } from "@/lib/freshness";
 import { getJson, ProviderError } from "./http";
 
-const hour = 3_600_000;
 const isoUtc = z.iso.datetime({ offset: true });
 const massUnit = z.string().regex(/^(?:[µμu]g\/(?:m³|m3))$/);
 const massValue = z.number().nonnegative();
@@ -32,14 +32,6 @@ const latestRecord = z.object({
 });
 type Station = z.infer<typeof stationSchema>;
 
-export function freshness(timestamp: string, now: number): Freshness {
-  const age = now - Date.parse(timestamp);
-  if (age < 0) return "future";
-  if (age <= 3 * hour) return "recent";
-  if (age <= 24 * hour) return "delayed";
-  return "stale";
-}
-
 function distanceKm(a: City, b: z.infer<typeof coordinates>) {
   const radians = Math.PI / 180;
   const lat = Math.sin((b.latitude - a.latitude) * radians / 2);
@@ -58,7 +50,7 @@ export function parseStationReadings(payload: unknown, station: Station, distanc
     const parameter = station.sensors.find((sensor) => sensor.id === sensorsId)?.parameter;
     const pollutant = pollutants.find((item) => item === parameter?.name);
     if (!pollutant || !massUnit.safeParse(parameter?.units).success) continue;
-    const state = freshness(datetime.utc, now);
+    const state = classifyReadingFreshness(datetime.utc, now);
     if (state === "future") continue;
     readings.push({
       pollutant, value, unit: "µg/m³", timestamp: datetime.utc, freshness: state,
@@ -77,7 +69,7 @@ const modelFields = { pm25: "pm2_5", pm10: "pm10" } as const;
 export function parseModelReadings(payload: unknown, now: number): Reading[] {
   const data = modelSchema.parse(payload);
   const timestamp = new Date(data.current.time * 1000).toISOString();
-  const state = freshness(timestamp, now);
+  const state = classifyReadingFreshness(timestamp, now);
   if (state === "future") return [];
   return pollutants.flatMap((pollutant) => {
     const field = modelFields[pollutant];
@@ -122,7 +114,7 @@ async function measured(city: City, now: number): Promise<DataSource> {
     const distance = distanceKm(city, parsed.data.coordinates);
     return distance <= 25 ? [{ station: parsed.data, distance }] : [];
   }).sort((a, b) => {
-    const grade = (station: Station) => rank[station.datetimeLast ? freshness(station.datetimeLast.utc, now) : "stale"];
+    const grade = (station: Station) => rank[station.datetimeLast ? classifyReadingFreshness(station.datetimeLast.utc, now) : "stale"];
     return grade(a.station) - grade(b.station) || a.distance - b.distance;
   });
 
@@ -176,4 +168,3 @@ export async function getAirQuality(city: City, now = Date.now()): Promise<AirQu
     modeled: model.status === "fulfilled" ? model.value : source("unavailable"),
   };
 }
-

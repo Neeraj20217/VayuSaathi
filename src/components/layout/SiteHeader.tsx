@@ -3,7 +3,8 @@
 import { Info, ShieldCheck, Wind } from "lucide-react";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { AppViewTab } from "@/lib/air-quality-utils";
+
+export type AppViewTab = "assistant" | "about-data" | "health-guide";
 
 const NAV_ITEMS: Array<{
   id: AppViewTab;

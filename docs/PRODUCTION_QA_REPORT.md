@@ -1,5 +1,22 @@
 # VayuSaathi — Production QA & Verification Report
 
+## 29 November 2026 · Local verification for the second submission
+
+**GO for publication review.** The local release branch is based on published commit `658c6d32802dc46fa9336b676a798ecad40bd246`. These results apply to the uncommitted candidate. The live production smoke test below records the earlier deployed application release.
+
+| Gate | Local result |
+| --- | --- |
+| Build and analysis | Clean lockfile install, ESLint, strict TypeScript, and production build passed |
+| Unit tests and coverage | 110/110 tests across 11 files. Vitest V8 reported 40.93% lines, 42.23% branches, 32.56% functions, and 42.00% statements across source TypeScript and TSX. |
+| Browser and accessibility | Both Chromium fixture suites passed. Axe reported zero violations in the tested states. Active navigation contrast measured at least 5.34:1 in Light and 5.45:1 in Dark against its gradient stops. |
+| Dependencies and credentials | npm audit reported zero known vulnerabilities. The candidate files and browser assets had zero matches for checked credential patterns and configured provider values. |
+| Complexity and structure | ESLint classic cyclomatic complexity was above 15 for 12 of 435 functions. jscpd reported 0.89% duplicated lines. The TypeScript import graph contained 65 modules, 150 internal edges and zero cycles. |
+| Repository | GitHub reported a public repository of 421 KB and one remote branch, `main`. The local candidate contains complete source, tests, and documentation, with no generated artifacts or private environment files. |
+
+Chromium covered city identity, late responses, lookup deduplication, search popup roles, autocomplete feedback, commute focus restoration and inert cleanup, generation announcements, plan invalidation and saved evidence after freshness transitions. Geolocation covered denied, distant and nearby positions through fixtures. Unit tests covered provider errors, response validation, recommendation eligibility and timeout behavior with stubbed transport.
+
+The final local pass used zero live Gemini requests. Hosted GitHub Actions, manual screen-reader behavior, real device geolocation, and contrast during theme transitions remain unverified for this candidate.
+
 ## 29 November 2026 · Final production smoke test
 
 **GO for submission.** [VayuSaathi production](https://vayusaathi.vercel.app/) was verified Ready at application commit [`55228d9e092810eb5a05f26c28742eb2238813e7`](https://github.com/Neeraj20217/VayuSaathi/commit/55228d9e092810eb5a05f26c28742eb2238813e7), matching GitHub `main`. No submission blockers were found in the scoped checks.

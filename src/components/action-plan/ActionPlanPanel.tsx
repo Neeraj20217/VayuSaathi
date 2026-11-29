@@ -26,16 +26,15 @@ import {
   ACTION_BENEFIT_SUMMARY,
   getRelevantCircumstances,
   PLAN_BASIS_COPY,
-  summarizeDataFreshness,
   type ActionPlanErrorInfo,
-} from "@/lib/air-quality-utils";
+} from "@/lib/plan-presentation";
+import { summarizeDataFreshness } from "@/lib/air-quality-presentation";
 import type { AirQuality, City, Plan, Profile } from "@/lib/contracts";
 import { cn } from "@/lib/utils";
 
 interface ActionPlanPanelProps {
   city: City | null;
   air?: AirQuality | null;
-  evaluatedAt?: number;
   profile: Profile;
   plan: Plan | null;
   generating: boolean;
@@ -94,7 +93,6 @@ function ErrorKindIcon({
 export function ActionPlanPanel({
   city,
   air = null,
-  evaluatedAt,
   profile,
   plan,
   generating,
@@ -107,8 +105,6 @@ export function ActionPlanPanel({
     return (
       <section aria-labelledby="heading-action-plan-loading">
         <GlassCard
-          role="status"
-          aria-live="polite"
           aria-busy="true"
           className="border-station-border/80 dark:border-primary/40"
         >
@@ -353,12 +349,21 @@ export function ActionPlanPanel({
     );
   }
 
+  return <GeneratedPlan city={city} air={air} profile={profile} plan={plan} />;
+}
+
+function GeneratedPlan({ city, air, profile, plan }: {
+  city: City | null;
+  air: AirQuality | null;
+  evaluatedAt?: number;
+  profile: Profile;
+  plan: Plan;
+}) {
   const fromGemini = plan.source === "gemini";
   const isFallback = plan.source === "fallback";
   const isLimited = plan.basis === "limited";
-  const provenanceTime = plan.evaluatedAt ?? evaluatedAt;
   const freshnessSummary = air
-    ? summarizeDataFreshness(air, provenanceTime, { useStoredFreshness: true })
+    ? summarizeDataFreshness(air, plan.evaluatedAt, { useStoredFreshness: true })
     : null;
 
   const cards = ACTION_CATEGORIES.map((meta) => ({
@@ -427,8 +432,8 @@ export function ActionPlanPanel({
                     ? "General guidance shown because AI selection was unavailable."
                     : "Recommendation source could not be verified."}
               </p>
-              {fromGemini && freshnessSummary?.shouldShow && freshnessSummary.recommendationImpact && (
-                <p className="text-current/85">{freshnessSummary.recommendationImpact}</p>
+              {fromGemini && Boolean(freshnessSummary?.details.length) && (
+                <p className="text-current/85">Readings marked delayed, stale or unverified at generation did not contribute to this plan.</p>
               )}
             </AlertDescription>
           </Alert>

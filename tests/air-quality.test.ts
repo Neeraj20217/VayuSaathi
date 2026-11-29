@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { freshness, getAirQuality, parseModelReadings, parseStationReadings } from "@/lib/server/air-quality";
+import { classifyReadingFreshness as freshness } from "@/lib/freshness";
+import { getAirQuality, parseModelReadings, parseStationReadings } from "@/lib/server/air-quality";
 
 const now = Date.parse("2026-11-22T12:00:00Z");
 const hour = 3_600_000;
@@ -153,4 +154,3 @@ describe("air-quality integration failures", () => {
     expect(parsed[0]).toMatchObject({ pollutant: "pm25", value: 35 });
   });
 });
-

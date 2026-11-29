@@ -1,20 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  ACTION_BENEFIT_SUMMARY,
-  ApiRequestError,
-  classifyActionPlanError,
-  classifyReadingFreshness,
-  findNearestSupportedMetro,
-  formatConcentration,
-  formatIstTimestamp,
-  formatRelativeAge,
-  FRESHNESS_CATEGORIES,
-  FRESHNESS_META,
-  getDataSourceMessage,
-  getRelevantCircumstances,
-  PLAN_BASIS_COPY,
-  summarizeDataFreshness,
-} from "@/lib/air-quality-utils";
+import { ACTION_BENEFIT_SUMMARY, classifyActionPlanError, getRelevantCircumstances, PLAN_BASIS_COPY } from "@/lib/plan-presentation";
+import { ApiRequestError } from "@/lib/http-client";
+import { classifyReadingFreshness } from "@/lib/freshness";
+import { findNearestSupportedMetro } from "@/lib/geography";
+import { formatConcentration, formatIstTimestamp, formatRelativeAge } from "@/lib/formatting";
+import { FRESHNESS_CATEGORIES, FRESHNESS_META, getDataSourceMessage, summarizeDataFreshness } from "@/lib/air-quality-presentation";
 import type { AirQuality, Plan, Profile } from "@/lib/contracts";
 
 const baseCity = {

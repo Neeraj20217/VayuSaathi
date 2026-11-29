@@ -1,7 +1,5 @@
-// Run against a local production build with playwright-core on the Node search path.
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-const { chromium } = createRequire(import.meta.url)("playwright-core");
+import { chromium } from "playwright-core";
 
 async function verify() {
   const browser = await chromium.launch();
@@ -11,6 +9,7 @@ async function verify() {
     page.on("console", (message) => {
       if (/hydration|hydrated|error #418/i.test(message.text())) hydrationErrors.push(message.text());
     });
+    await page.route("**/api/**", (route) => route.abort());
     await page.addInitScript(() => {
       Storage.prototype.setItem = () => { throw new Error("Storage unavailable"); };
       const city = (id, name) => ({ id, name, latitude: 20, longitude: 78, region: "Fixture" });
@@ -48,7 +47,7 @@ async function verify() {
         return send(input, init);
       };
     });
-    await page.goto("http://127.0.0.1:3000/");
+    await page.goto(process.env.VAYUSAATHI_BROWSER_URL ?? "http://127.0.0.1:3000/");
     await page.getByRole("radio", { name: "Dark theme" }).click();
     await page.waitForFunction(() => document.documentElement.dataset.theme === "dark" &&
       document.querySelector('[aria-label="Dark theme"]').getAttribute("aria-checked") === "true");

@@ -1,4 +1,5 @@
 import type { AirQuality, City, Reading } from "@/lib/contracts";
+import { classifyReadingFreshness } from "@/lib/freshness";
 import type { ResolvedTheme } from "@/lib/theme";
 
 import { getAddedCityScene, getRegionalScene, resolveCitySkyline, type SkylineKey } from "@/lib/scenery";
@@ -86,11 +87,13 @@ export function computeAtmosphereState({
   air,
   loading,
   theme = "light",
+  now,
 }: {
   city: City | null;
   air: AirQuality | null;
   loading: boolean;
   theme?: ResolvedTheme;
+  now?: number;
 }): AtmosphereState {
   const isDark = theme === "dark";
   const skyline = resolveCitySkyline(city);
@@ -129,8 +132,11 @@ export function computeAtmosphereState({
     };
   }
 
-  const recentStation = air.measured.readings.filter((r) => r.freshness === "recent");
-  const recentModel = air.modeled.readings.filter((r) => r.freshness === "recent");
+  const isRecent = (reading: Reading) => (now === undefined
+    ? reading.freshness
+    : classifyReadingFreshness(reading.timestamp, now)) === "recent";
+  const recentStation = air.measured.readings.filter(isRecent);
+  const recentModel = air.modeled.readings.filter(isRecent);
 
   if (recentStation.length === 0 && recentModel.length === 0) {
     return {

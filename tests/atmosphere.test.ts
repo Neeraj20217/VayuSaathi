@@ -64,6 +64,20 @@ describe("resolveCitySkyline", () => {
 });
 
 describe("computeAtmosphereState", () => {
+  it("moves from station to model to neutral as the same readings age", () => {
+    const observed = Date.UTC(2026, 10, 28, 6);
+    const hour = 3_600_000;
+    const stream = (time: number): AirQuality["modeled"] => ({
+      status: "available",
+      readings: [{ value: 75, unit: "µg/m³", pollutant: "pm25", freshness: "recent", timestamp: new Date(time).toISOString() }],
+    });
+    const air = { city: delhi, measured: stream(observed), modeled: stream(observed + hour) };
+    const basisAt = (now: number) => computeAtmosphereState({ city: delhi, air, loading: false, now }).basis;
+    expect(basisAt(observed + 3 * hour)).toBe("station");
+    expect(basisAt(observed + 3 * hour + 1)).toBe("model");
+    expect(basisAt(observed + 4 * hour + 1)).toBe("unavailable");
+  });
+
   it("modulates cloud density, speed, haze, and sky colors continuously with eligible recent readings", () => {
     const lowAir: AirQuality = {
       city: hyderabad,

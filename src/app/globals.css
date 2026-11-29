@@ -351,6 +351,10 @@
   color: var(--station);
 }
 
+.dark .header-nav-capsule .header-nav-tab[data-state="active"] {
+  color: #b4eed0;
+}
+
 .header-nav-label {
   font-weight: 600;
   letter-spacing: 0.025em;

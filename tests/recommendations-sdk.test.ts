@@ -16,12 +16,12 @@ vi.mock("@/lib/server/air-quality", () => ({
 }));
 
 import { POST } from "@/app/api/recommendations/route";
+import { generatePlan } from "@/lib/server/recommendations";
 import {
-  generatePlan,
   parseGoogleRetryDelay,
   UpstreamRecommendationError,
   validateRetryAfter,
-} from "@/lib/server/recommendations";
+} from "@/lib/server/gemini-transport";
 import type { AirQuality, Profile } from "@/lib/contracts";
 
 const sampleAir: AirQuality = {

@@ -22,17 +22,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TiltCard } from "@/components/ui/tilt-card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
-  classifyReadingFreshness,
-  formatConcentration,
-  formatIstTimestamp,
   FRESHNESS_CATEGORIES,
   FRESHNESS_META,
   getDataSourceMessage,
   POLLUTANT_EXPLANATIONS,
   summarizeDataFreshness,
   type DataFreshnessSummary,
-  type LocationOrigin,
-} from "@/lib/air-quality-utils";
+} from "@/lib/air-quality-presentation";
+import { classifyReadingFreshness } from "@/lib/freshness";
+import { formatConcentration, formatIstTimestamp } from "@/lib/formatting";
+import type { LocationOrigin } from "@/lib/geography";
 import {
   pollutantNames,
   pollutants,
@@ -266,7 +265,6 @@ function DataFreshnessNotice({ summary }: { summary: DataFreshnessSummary }) {
           <CollapsibleTrigger asChild>
             <button
               type="button"
-              aria-label="Explain data freshness categories"
               aria-expanded={guideOpen}
               className={cn(
                 "inline-flex min-h-8 shrink-0 self-start items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
@@ -353,7 +351,7 @@ function DataFreshnessNotice({ summary }: { summary: DataFreshnessSummary }) {
                       isDestructive ? "text-destructive" : "text-warning"
                     )}
                   >
-                    Excluded from plan
+                    Excluded from new plans
                   </span>
                 </li>
               );
@@ -571,7 +569,7 @@ function PollutantCell({
 
           {isExcluded && (
             <p className="text-xs font-medium text-warning">
-              Not used for recommendations
+              Excluded from new plans
             </p>
           )}
 

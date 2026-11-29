@@ -90,6 +90,18 @@ npm run typecheck
 npm run build
 ```
 
+For the offline Chromium regressions, install the pinned Chromium revision after `npm ci`, then build and run the browser suite.
+
+```sh
+npx --no-install playwright-core install chromium
+npm run build
+npm run test:browser
+```
+
+The browser suite starts its own localhost instance and uses fixture responses for every API route. `npm run test:coverage` measures unit coverage across `src/**/*.ts` and `src/**/*.tsx`. The Quality workflow also runs lint, strict type checking and the production build.
+
+The local candidate for the second submission passed 110 unit tests across 11 files, ESLint, strict TypeScript, the production build, and both Chromium suites on 29 November 2026. The fixture-based browser checks covered city selection, plan invalidation, freshness, autocomplete states, and commute dropdown focus and cleanup. Minimum active navigation text contrast was 5.34:1 in Light and 5.45:1 in Dark in the tested desktop state. The candidate remains local. The earlier live checks below apply to published versions. See the [production QA report](docs/PRODUCTION_QA_REPORT.md#29-november-2026--local-verification-for-the-second-submission).
+
 The participant-shared November 28–29 release-candidate evidence records 72 automated tests passing across seven files, alongside lint, strict TypeScript, a production build and Chromium dashboard regression checks. The nationwide search audit sampled 101 representative cities covering all 28 states and 8 union territories. Twenty representative live air-quality checks returned HTTP 200; targeted alias and qualified-query re-tests passed after fixes. Two different Delhi household profiles generated distinct live Gemini action plans. Independent validation also passed all 72 tests, ESLint, strict TypeScript, the production build and the Chromium dashboard regression. See the [QA report](docs/PRODUCTION_QA_REPORT.md) for scope and limitations.
 
 The 29 November production smoke test covered Delhi, Hyderabad, Mumbai, Panjim and Vizag. Sampled OpenAQ observations and all five CAMS estimates matched the upstream data checked. Two live Delhi Gemini requests returned HTTP 200 in **1.47 s** and **5.21 s** from click to response, with recent OpenAQ grounding. Light and Dark layouts passed at 320, 390, 768, 1366 and 1920 px. Keyboard focus and reduced motion passed the tested flows, and axe reported zero violations at 390 px in either theme. Manual screen-reader and contrast checks and deliberate firewall triggering were outside the final smoke test.
