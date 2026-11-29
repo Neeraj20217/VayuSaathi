@@ -1,8 +1,37 @@
 # VayuSaathi — Production QA & Verification Report
 
-## 29 November 2026 · Release-candidate QA (local, not yet deployed)
+## 29 November 2026 · Final production smoke test
 
-The public production alias was independently verified Ready at `f577f255f86d2bde13cc67abf2b2394526579aea` on November 29. The November 22 production records below remain historical. This section describes the latest local release worktree based on `f577f255f86d2bde13cc67abf2b2394526579aea`. The new changes remain uncommitted as of this report. Do not treat the base SHA as the final release SHA.
+**GO for submission.** [VayuSaathi production](https://vayusaathi.vercel.app/) was verified Ready at application commit [`55228d9e092810eb5a05f26c28742eb2238813e7`](https://github.com/Neeraj20217/VayuSaathi/commit/55228d9e092810eb5a05f26c28742eb2238813e7), matching GitHub `main`. No submission blockers were found in the scoped checks.
+
+| Scenario | Result | Observed evidence |
+| --- | --- | --- |
+| Public access and browser health | PASS | HTTPS returned HTTP 200 and the dashboard rendered in a fresh browser context. No console errors, hydration errors or unexpected failed requests in the tested flows. |
+| City search and location isolation | PASS | Delhi resolved to the National Capital Territory, Hyderabad to Telangana, Mumbai to Maharashtra, Panjim to Goa, and Vizag to Visakhapatnam, Andhra Pradesh. Search suggestions and quick-city selection loaded the selected city's data. |
+| Air quality and provenance | PASS | CAMS PM2.5, PM10 and validity times matched upstream for all five cities. A sampled OpenAQ reading and timestamp matched upstream for each of the four cities with station data. Panjim showed an explicit station-data gap and a separate regional estimate. The UI displayed IST timestamps and distinguished recent from delayed readings. No fabricated values were found in the sampled readings. |
+| Household personalization | PASS | Both Delhi requests submitted the intended household members, commute and priority. All five commute options were present. Both plans displayed Gemini attribution, recent OpenAQ grounding and actions with explanations for daily routine, indoor air and sustainable travel. Profile B selected an optional indoor work break, an action unavailable to Profile A. |
+| Responsive design and accessibility | PASS | Light and Dark had no page overflow or clipped controls at 320, 390, 768, 1366 and 1920 px. Atmospheric layers rendered, reduced motion paused cloud animation, and keyboard selection and visible focus worked for priority and theme. Axe reported zero violations at 390 px in either theme. |
+| Production security smoke check | PASS | The delivered HTML and eight JavaScript bundles had no matches for configured secrets or common credential patterns. One malformed recommendation request returned HTTP 400 with a plain validation message and no internal details. |
+| Repository and deployment | PASS | The public GitHub repository reported 355 KB, below the 10 MB limit, and exactly one remote branch, `main`. The README and five project documentation files were published. The Ready Vercel production deployment matched the verified GitHub commit. |
+
+### Production Gemini timings
+
+| Delhi profile | HTTP | Source and grounding | Click to response |
+| --- | --- | --- | ---: |
+| A · Children and older adults, no regular commute, indoor air priority | 200 | Gemini, recent OpenAQ station observations | **1.47 s** |
+| B · Working adults and students, walking or cycling, lower-emission travel priority | 200 | Gemini, recent OpenAQ station observations | **5.21 s** |
+
+The requests were spaced at least 61 seconds apart. These are two browser timings and do not establish typical or cold-cache latency.
+
+### Final smoke-test limitations
+
+- Manual screen-reader and contrast verification and deliberate triggering of the production firewall rate limit were outside scope.
+- All six action titles and explanations were verified. A captured Profile B action confirmed qualitative benefit rendering. A card-by-card review of all six benefit lines was outside scope.
+- The smoke test sampled five cities and reused the historical nationwide and automated evidence below.
+
+## 29 November 2026 · Historical local release-candidate QA
+
+This pre-publication QA used a local release worktree based on `f577f255f86d2bde13cc67abf2b2394526579aea`, which was the verified production baseline at the time.
 
 | Check | Reported result and scope |
 | --- | --- |
@@ -51,12 +80,11 @@ Source: participant-shared Antigravity read-only extraction of the active local 
 
 Mean total approximately 3.20 seconds; observed range 1.20–6.85 seconds. These are three reported warm-cache server durations, not end-to-end browser or production latency measurements. Cold-cache latency remains unmeasured.
 
-### Remaining risks and release gates
+### Local QA scope and limitations
 
 - SDK 429/504 edge cases were verified with stubbed transport, including response-body stalls; live error exhaustion was intentionally not attempted. See the independent verification entry below for the final local check.
 - Scoped secret/pattern/advisory scans and validation checks are evidence, not a guarantee of security. The per-IP rule is visually verified, not a new enforcement test; no aggregate quota ceiling is in place.
 - Full assistive-technology and all-palette contrast testing are not established. Device GPS behavior was not live hardware-tested in the nationwide audit.
-- Before submission, verify final tracked source and documentation, exact commit, public repository size <10 MB, sole remote branch, Vercel production deployment/commit, and production smoke checks. Record the verified results and final links only afterward.
 
 ### Independent local release verification · 29 November 2026
 
@@ -64,7 +92,7 @@ Codex validated a temporary copy of the complete release worktree at base `f577f
 
 A separate check with the installed Gemini SDK and stubbed HTTP transport reproduced a response-body stall. The configured 20-second deadline returned sanitized HTTP 504. No additional live Gemini requests were made. The 101-city coverage, live Delhi plans, warm-cache timings, and firewall setting above remain participant-reported evidence.
 
-The release scan found no matching credential patterns or configured local secret values in candidate files or published `main` history. No private environment files, generated build output, or unnecessary dependencies were identified in the candidate. Existing shadcn/ui and IBM Plex notices remain in place. GitHub reported 355 KB and one public branch, `main`. The candidate contains about 0.97 MB of source and assets before Git compression. The final deployed commit and post-publication checks remain open.
+The release scan found no matching credential patterns or configured local secret values in candidate files or published `main` history. No private environment files, generated build output, or unnecessary dependencies were identified in the candidate. Existing shadcn/ui and IBM Plex notices remain in place. GitHub reported 355 KB and one public branch, `main`. The candidate contained about 0.97 MB of source and assets before Git compression.
 
 ## Historical production status · 22 November 2026
 

@@ -4,7 +4,7 @@
 
 [Live application](https://vayusaathi.vercel.app) · [Source code](https://github.com/Neeraj20217/VayuSaathi)
 
-The production URL currently serves the published baseline `f577f25`. The release candidate described below is under local review.
+The production deployment was verified Ready on 29 November 2026 at application commit [`55228d9e092810eb5a05f26c28742eb2238813e7`](https://github.com/Neeraj20217/VayuSaathi/commit/55228d9e092810eb5a05f26c28742eb2238813e7), matching GitHub `main`.
 
 ## Chosen challenge vertical
 
@@ -92,6 +92,8 @@ npm run build
 
 The participant-shared November 28–29 release-candidate evidence records 72 automated tests passing across seven files, alongside lint, strict TypeScript, a production build and Chromium dashboard regression checks. The nationwide search audit sampled 101 representative cities covering all 28 states and 8 union territories. Twenty representative live air-quality checks returned HTTP 200; targeted alias and qualified-query re-tests passed after fixes. Two different Delhi household profiles generated distinct live Gemini action plans. Independent validation also passed all 72 tests, ESLint, strict TypeScript, the production build and the Chromium dashboard regression. See the [QA report](docs/PRODUCTION_QA_REPORT.md) for scope and limitations.
 
+The 29 November production smoke test covered Delhi, Hyderabad, Mumbai, Panjim and Vizag. Sampled OpenAQ observations and all five CAMS estimates matched the upstream data checked. Two live Delhi Gemini requests returned HTTP 200 in **1.47 s** and **5.21 s** from click to response, with recent OpenAQ grounding. Light and Dark layouts passed at 320, 390, 768, 1366 and 1920 px. Keyboard focus and reduced motion passed the tested flows, and axe reported zero violations at 390 px in either theme. Manual screen-reader and contrast checks and deliberate firewall triggering were outside the final smoke test.
+
 ## Assumptions and limitations
 
 - Outdoor concentrations are displayed in µg/m³, not calculated AQI or regulatory health categories. The three-hour freshness threshold is an application policy, not a safety threshold or exposure averaging period.
@@ -105,7 +107,7 @@ The participant-shared November 28–29 release-candidate evidence records 72 au
 
 ## Production configuration
 
-Vercel builds GitHub `main` from the repository root using the Next.js preset and Node.js 24. Configure the provider keys as Production Secrets. The `GEMINI_MODEL` override is optional. Verify the production alias against the approved commit after publishing.
+Vercel builds GitHub `main` from the repository root using the Next.js preset and Node.js 24. Configure the provider keys as Production Secrets. The `GEMINI_MODEL` override is optional. At release verification, GitHub reported a public repository of 355 KB with exactly one remote branch, `main`.
 
 ## Project documentation
 
